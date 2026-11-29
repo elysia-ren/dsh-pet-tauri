@@ -902,11 +902,26 @@ function ensureTodo() {
   todoEl.id = 'todo';
   todoEl.className = 'hidden';
   todoEl.innerHTML =
-    '<div class="chat-head"><span>待办事项</span><button id="todo-close" title="关闭">×</button></div>' +
+    '<div class="chat-head"><span>待办事项</span><button type="button" id="todo-close" title="关闭">×</button></div>' +
     '<form id="todo-form"><input id="todo-input" autocomplete="off" placeholder="加一件要做的事…" /><button type="submit">添加</button></form>' +
     '<div id="todo-list"></div>';
   document.body.appendChild(todoEl);
-  todoEl.querySelector('#todo-close').addEventListener('click', () => todoEl.classList.add('hidden'));
+  const hideTodo = () => {
+    todoEl.classList.add('hidden');
+    todoEl.style.display = 'none';
+  };
+  todoEl.addEventListener('click', (e) => {
+    if (e.target.closest('#todo-close')) {
+      e.preventDefault();
+      e.stopPropagation();
+      hideTodo();
+    }
+  });
+  todoEl.querySelector('#todo-close').addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    hideTodo();
+  });
   todoEl.querySelector('#todo-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const input = todoEl.querySelector('#todo-input');
@@ -964,6 +979,7 @@ function openTodo() {
   ensureTodo();
   renderTodos();
   todoEl.classList.remove('hidden');
+  todoEl.style.display = 'flex';
   const w = todoEl.offsetWidth;
   const h = todoEl.offsetHeight;
   const left = clamp(stage.offsetLeft + cfg.pet.size + 16, 12, window.innerWidth - w - 12);

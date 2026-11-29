@@ -82,34 +82,6 @@ def main() -> None:
             1,
         )
 
-    # 5. One-step update: same version reinstalls directly; a newer version
-    #    silently uninstalls the old one and continues installing (no
-    #    maintenance page asking the user to uninstall then re-run setup).
-    if "dsh-pet auto update" not in text:
-        old = "  Pop $R0\n  ; Reinstalling the same version"
-        new = (
-            "  Pop $R0\n"
-            "  ; dsh-pet auto update: skip maintenance page\n"
-            "  ${If} $R0 = 1\n"
-            "    ReadRegStr $4 SHCTX \"${MANUPRODUCTKEY}\" \"\"\n"
-            "    ReadRegStr $R1 SHCTX \"${UNINSTKEY}\" \"UninstallString\"\n"
-            "    ${If} $R1 != \"\"\n"
-            "      HideWindow\n"
-            "      StrCpy $R1 \"$R1 /S _?=$4\"\n"
-            "      ExecWait '$R1' $0\n"
-            "      BringToFront\n"
-            "    ${EndIf}\n"
-            "    Abort\n"
-            "  ${EndIf}\n"
-            "  ${If} $R0 = 0\n"
-            "    Abort\n"
-            "  ${EndIf}\n"
-            "  ; Reinstalling the same version"
-        )
-        if old not in text:
-            raise SystemExit("version-compare anchor not found")
-        text = text.replace(old, new, 1)
-
     SCRIPT.write_text(text, encoding="utf-8")
 
     m = re.search(r'!define OUTFILE "([^"]+)"', text)

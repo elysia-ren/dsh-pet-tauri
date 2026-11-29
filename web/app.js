@@ -42,6 +42,7 @@ let dragState = null;
 let menuOpen = false;
 let chatOpen = false;
 let sleeping = false;
+let todoOpen = false;
 let sending = false;
 let bubbleTimer = null;
 let menuCloseTimer = null;
@@ -662,7 +663,7 @@ function menuSeparator() {
 function closeMenus() {
   menuOpen = false;
   for (const el of [menuRoot, menuGroups, menuAnims]) el.classList.add('hidden');
-  setUiBusy(chatOpen);
+  setUiBusy(chatOpen || todoOpen);
   clearTimeout(menuCloseTimer);
 }
 
@@ -883,6 +884,12 @@ function toggleSleep() {
 let todoEl = null;
 const TODO_KEY = 'dsh-pet-todos';
 
+function localToday() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
 function todoList() {
   try {
     const v = JSON.parse(localStorage.getItem(TODO_KEY) || '[]');
@@ -903,13 +910,21 @@ function ensureTodo() {
   todoEl.className = 'hidden';
   todoEl.innerHTML =
     '<div class="chat-head"><span>待办事项</span><button type="button" id="todo-close" title="关闭">×</button></div>' +
-    '<form id="todo-form"><input id="todo-input" autocomplete="off" placeholder="加一件要做的事…" /><button type="submit">添加</button></form>' +
+    '<form id="todo-form">' +
+    '<input id="todo-input" autocomplete="off" placeholder="加一件要做的事…" />' +
+    '<input id="todo-due" type="date" title="截止日期（可选）" />' +
+    '<button type="submit">添加</button>' +
+    '</form>' +
     '<div id="todo-list"></div>';
   document.body.appendChild(todoEl);
   const hideTodo = () => {
+    todoOpen = false;
     todoEl.classList.add('hidden');
     todoEl.style.display = 'none';
+    setUiBusy(menuOpen || chatOpen);
   };
+  const todayIso = () => localToday();
+  todoEl.querySelector('#todo-due').min = todayIso();
   todoEl.addEventListener('click', (e) => {
     if (e.target.closest('#todo-close')) {
       e.preventDefault();
@@ -925,12 +940,19 @@ function ensureTodo() {
   todoEl.querySelector('#todo-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const input = todoEl.querySelector('#todo-input');
+    const dueInput = todoEl.querySelector('#todo-due');
     const text = input.value.trim();
     if (!text) return;
+    const due = dueInput.value;
+    if (due && due < todayIso()) {
+      showBubble('截止日期不能早于今天', 'error', 4000);
+      return;
+    }
     const list = todoList();
-    list.push({ text, done: false });
+    list.push({ text, done: false, ...(due ? { due } : {}) });
     saveTodos(list);
     input.value = '';
+    dueInput.value = '';
     renderTodos();
   });
   return todoEl;
@@ -961,6 +983,13 @@ function renderTodos() {
     });
     const text = document.createElement('span');
     text.textContent = item.text;
+    const meta = document.createElement('span');
+    meta.className = 'todo-due';
+    if (item.due) {
+      const overdue = !item.done && item.due < localToday();
+      meta.textContent = (overdue ? '已逾期 ' : '截止 ') + item.due;
+      if (overdue) meta.classList.add('overdue');
+    }
     const del = document.createElement('button');
     del.textContent = '×';
     del.title = '删除';
@@ -970,7 +999,7 @@ function renderTodos() {
       saveTodos(now);
       renderTodos();
     });
-    row.append(check, text, del);
+    row.append(check, text, meta, del);
     box.appendChild(row);
   });
 }
@@ -978,6 +1007,9 @@ function renderTodos() {
 function openTodo() {
   ensureTodo();
   renderTodos();
+  todoOpen = true;
+  setUiBusy(true);
+  todoEl.querySelector('#todo-due').min = localToday();
   todoEl.classList.remove('hidden');
   todoEl.style.display = 'flex';
   const w = todoEl.offsetWidth;
@@ -1169,7 +1201,7 @@ function closeChat() {
   if (!chatOpen) return;
   chatOpen = false;
   chat.classList.add('hidden');
-  setUiBusy(menuOpen);
+  setUiBusy(menuOpen || todoOpen);
   scheduleNext(1500);
 }
 

@@ -135,6 +135,33 @@ video.layer.flip {
   color: #1f1f1f;
 }
 
+.bub-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: rgba(43, 43, 43, 0.62);
+}
+
+.bub-weather-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.bub-temp {
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #1f1f1f;
+}
+
+.bub-summary {
+  font-size: 14px;
+  color: rgba(43, 43, 43, 0.72);
+}
+
 .bub-tier {
   margin-left: 6px;
   font-size: 11px;
@@ -261,6 +288,96 @@ video.layer.flip {
   height: 1px;
   margin: 4px 8px;
   background: rgba(0, 0, 0, 0.08);
+}
+
+/* ---------- 待办面板 ---------- */
+#todo {
+  position: absolute;
+  z-index: 25;
+  width: 300px;
+  height: 360px;
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  color: #2b2b2b;
+  overflow: hidden;
+}
+
+#todo-form {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+#todo-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background: rgba(0, 0, 0, 0.03);
+  color: #2b2b2b;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+#todo-form button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #2b63ff;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#todo-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.todo-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.035);
+  font-size: 13px;
+}
+
+.todo-item span {
+  flex: 1;
+  word-break: break-all;
+}
+
+.todo-item.done span {
+  color: #9aa0a6;
+  text-decoration: line-through;
+}
+
+.todo-item button {
+  border: 0;
+  background: transparent;
+  color: #9aa0a6;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.todo-empty {
+  color: #9aa0a6;
+  font-size: 13px;
+  text-align: center;
+  padding: 24px 0;
 }
 
 /* ---------- 对话面板（白底软糖体，对齐原版气泡风格） ---------- */

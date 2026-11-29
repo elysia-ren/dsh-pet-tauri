@@ -41,6 +41,7 @@ let throwState = null;
 let dragState = null;
 let menuOpen = false;
 let chatOpen = false;
+let sleeping = false;
 let sending = false;
 let bubbleTimer = null;
 let menuCloseTimer = null;
@@ -780,7 +781,8 @@ async function actionBalance() {
 async function actionWeather() {
   playThinking();
   try {
-    await invoke('query_weather');
+    const w = await invoke('query_weather');
+    showWeather(w);
   } catch (err) {
     showBubble(String(err), 'error', 8000);
   } finally {
@@ -817,6 +819,159 @@ async function toggleTop() {
   }
 }
 
+function showMemes(anchor) {
+  const names = normArray(cfg.memes);
+  menuGroups.innerHTML = '';
+  if (!names.length) {
+    menuGroups.appendChild(menuItem('没有配图', null));
+  } else {
+    for (const name of names) {
+      menuGroups.appendChild(
+        menuItem(name, () => {
+          closeMenus();
+          showBubble('', 'chat', 12000, name);
+        }),
+      );
+    }
+  }
+  placeBeside(menuGroups, anchor);
+}
+
+function sleepPools() {
+  const s = cfg.animations.sleep || {};
+  return {
+    start: normArray(s.start),
+    loop: normArray(s.loop),
+    end: normArray(s.end),
+  };
+}
+
+function toggleSleep() {
+  const pools = sleepPools();
+  if (!sleeping) {
+    sleeping = true;
+    const start = pools.start.length ? pools.start : pools.loop;
+    if (!start.length) {
+      showBubble('没有配置睡觉动画', 'error', 4000);
+      sleeping = false;
+      return;
+    }
+    const anim = start[Math.floor(Math.random() * start.length)];
+    const loop = pools.loop;
+    void play(anim, {
+      onEnded: () => {
+        if (sleeping && loop.length) {
+          void play(loop[Math.floor(Math.random() * loop.length)], { loop: true, autoNext: false });
+        } else if (sleeping) {
+          playIdle();
+        }
+      },
+    });
+    showBubble('我先睡一会儿…', 'chat', 3000);
+    return;
+  }
+  sleeping = false;
+  const end = pools.end;
+  if (end.length) {
+    void play(end[Math.floor(Math.random() * end.length)], { onEnded: () => playIdle() });
+  } else {
+    playIdle();
+  }
+  showBubble('醒了～', 'chat', 3000);
+}
+
+let todoEl = null;
+const TODO_KEY = 'dsh-pet-todos';
+
+function todoList() {
+  try {
+    const v = JSON.parse(localStorage.getItem(TODO_KEY) || '[]');
+    return Array.isArray(v) ? v.filter((x) => x && typeof x.text === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTodos(list) {
+  localStorage.setItem(TODO_KEY, JSON.stringify(list));
+}
+
+function ensureTodo() {
+  if (todoEl) return todoEl;
+  todoEl = document.createElement('div');
+  todoEl.id = 'todo';
+  todoEl.className = 'hidden';
+  todoEl.innerHTML =
+    '<div class="chat-head"><span>待办事项</span><button id="todo-close" title="关闭">×</button></div>' +
+    '<form id="todo-form"><input id="todo-input" autocomplete="off" placeholder="加一件要做的事…" /><button type="submit">添加</button></form>' +
+    '<div id="todo-list"></div>';
+  document.body.appendChild(todoEl);
+  todoEl.querySelector('#todo-close').addEventListener('click', () => todoEl.classList.add('hidden'));
+  todoEl.querySelector('#todo-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = todoEl.querySelector('#todo-input');
+    const text = input.value.trim();
+    if (!text) return;
+    const list = todoList();
+    list.push({ text, done: false });
+    saveTodos(list);
+    input.value = '';
+    renderTodos();
+  });
+  return todoEl;
+}
+
+function renderTodos() {
+  const box = ensureTodo().querySelector('#todo-list');
+  const list = todoList();
+  box.innerHTML = '';
+  if (!list.length) {
+    const empty = document.createElement('div');
+    empty.className = 'todo-empty';
+    empty.textContent = '还没有待办，加一条吧';
+    box.appendChild(empty);
+    return;
+  }
+  list.forEach((item, index) => {
+    const row = document.createElement('div');
+    row.className = 'todo-item' + (item.done ? ' done' : '');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = !!item.done;
+    check.addEventListener('change', () => {
+      const now = todoList();
+      now[index].done = check.checked;
+      saveTodos(now);
+      renderTodos();
+    });
+    const text = document.createElement('span');
+    text.textContent = item.text;
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.title = '删除';
+    del.addEventListener('click', () => {
+      const now = todoList();
+      now.splice(index, 1);
+      saveTodos(now);
+      renderTodos();
+    });
+    row.append(check, text, del);
+    box.appendChild(row);
+  });
+}
+
+function openTodo() {
+  ensureTodo();
+  renderTodos();
+  todoEl.classList.remove('hidden');
+  const w = todoEl.offsetWidth;
+  const h = todoEl.offsetHeight;
+  const left = clamp(stage.offsetLeft + cfg.pet.size + 16, 12, window.innerWidth - w - 12);
+  const top = clamp(stage.offsetTop + 40, 12, window.innerHeight - h - 12);
+  todoEl.style.left = left + 'px';
+  todoEl.style.top = top + 'px';
+}
+
 function openMenu(x, y) {
   clearTimeout(nextTimer);
   void refreshCustom();
@@ -824,8 +979,19 @@ function openMenu(x, y) {
   menuRoot.appendChild(menuItem('设置…', () => { closeMenus(); void invoke('open_settings'); }));
   menuRoot.appendChild(menuItem('刷新余额', () => { closeMenus(); void actionBalance(); }));
   menuRoot.appendChild(menuItem('查询天气', () => { closeMenus(); void actionWeather(); }));
+  menuRoot.appendChild(menuItem('待办事项', () => { closeMenus(); openTodo(); }));
   menuRoot.appendChild(menuItem('碎碎念', () => { closeMenus(); void actionWhisper(); }));
   menuRoot.appendChild(menuItem('对话…', () => { closeMenus(); void openChat(); }));
+  if (normArray(cfg.memes).length) {
+    const pic = menuItem('配图', null, true);
+    pic.addEventListener('mouseenter', () => showMemes(pic));
+    pic.addEventListener('click', () => showMemes(pic));
+    menuRoot.appendChild(pic);
+  }
+  const sp = sleepPools();
+  if (sp.start.length || sp.loop.length) {
+    menuRoot.appendChild(menuItem(sleeping ? '起来' : '睡觉', () => { closeMenus(); toggleSleep(); }));
+  }
   const act = menuItem('动作', null, true);
   act.addEventListener('mouseenter', showGroups);
   act.addEventListener('click', showGroups);
@@ -865,6 +1031,32 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
+}
+
+function showWeather(w) {
+  if (!w) return;
+  const temp = Number(w.temp).toFixed(1);
+  const feel = Number(w.feel).toFixed(1);
+  const hum = Number(w.humidity).toFixed(0);
+  bubbleText.innerHTML =
+    '<div class="bub-title">' + escapeHtml(w.city || '当前位置') + '</div>' +
+    '<div class="bub-weather-main"><span class="bub-temp">' + temp + '°</span>' +
+    '<span class="bub-summary">' + escapeHtml(w.summary || '') + '</span></div>' +
+    '<div class="bub-rows">' +
+    '<span>体感 ' + feel + '°</span>' +
+    '<span>湿度 ' + hum + '%</span>' +
+    '<span>' + escapeHtml(w.wind || '—') + '</span>' +
+    '</div>';
+  if (bubbleImg) {
+    bubbleImg.removeAttribute('src');
+    bubbleImg.classList.add('hidden');
+  }
+  bubble.classList.remove('hidden');
+  bubble.classList.remove('kind-error');
+  bubble.style.maxWidth = '300px';
+  positionBubble();
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => bubble.classList.add('hidden'), 12000);
 }
 
 function showBubble(text, kind = 'chat', duration = 10000, image = null) {

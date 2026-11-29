@@ -128,6 +128,7 @@ struct PetConfig {
     animation_weights: serde_json::Value,
     thinking: String,
     boundary_mode: String,
+    memes: Vec<String>,
 }
 
 fn pet_config(state: &PetState) -> PetConfig {
@@ -143,6 +144,12 @@ fn pet_config(state: &PetState) -> PetConfig {
         animation_weights: s.animation_weights,
         thinking: THINKING_ANIM.into(),
         boundary_mode: s.boundary_mode,
+        memes: s
+            .memes
+            .keys()
+            .cloned()
+            .chain(custom_asset_names("memes", "png"))
+            .collect(),
     }
 }
 
@@ -537,10 +544,8 @@ async fn whisper_now(app: AppHandle, state: State<'_, Arc<PetState>>) -> Result<
 }
 
 #[tauri::command]
-async fn query_weather(app: AppHandle) -> Result<String, String> {
-    let out = weather::fetch("").await?;
-    emit_say(&app, &out.text, "weather", None);
-    Ok(out.text)
+async fn query_weather() -> Result<weather::WeatherOut, String> {
+    weather::fetch().await
 }
 
 #[tauri::command]

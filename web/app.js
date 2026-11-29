@@ -777,6 +777,17 @@ async function actionBalance() {
   }
 }
 
+async function actionWeather() {
+  playThinking();
+  try {
+    await invoke('query_weather');
+  } catch (err) {
+    showBubble(String(err), 'error', 8000);
+  } finally {
+    playIdle();
+  }
+}
+
 async function actionWhisper() {
   playThinking();
   try {
@@ -812,6 +823,7 @@ function openMenu(x, y) {
   menuRoot.innerHTML = '';
   menuRoot.appendChild(menuItem('设置…', () => { closeMenus(); void invoke('open_settings'); }));
   menuRoot.appendChild(menuItem('刷新余额', () => { closeMenus(); void actionBalance(); }));
+  menuRoot.appendChild(menuItem('查询天气', () => { closeMenus(); void actionWeather(); }));
   menuRoot.appendChild(menuItem('碎碎念', () => { closeMenus(); void actionWhisper(); }));
   menuRoot.appendChild(menuItem('对话…', () => { closeMenus(); void openChat(); }));
   const act = menuItem('动作', null, true);

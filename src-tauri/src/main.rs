@@ -12,6 +12,7 @@
 
 mod balance;
 mod llm;
+mod weather;
 mod memory;
 mod secrets;
 mod settings;
@@ -533,6 +534,13 @@ async fn refresh_balance(
 #[tauri::command]
 async fn whisper_now(app: AppHandle, state: State<'_, Arc<PetState>>) -> Result<String, String> {
     do_whisper(&app, &state).await
+}
+
+#[tauri::command]
+async fn query_weather(app: AppHandle) -> Result<String, String> {
+    let out = weather::fetch("").await?;
+    emit_say(&app, &out.text, "weather", None);
+    Ok(out.text)
 }
 
 #[tauri::command]
@@ -1074,6 +1082,7 @@ fn main() {
             clear_api_key,
             test_llm,
             refresh_balance,
+            query_weather,
             whisper_now,
             chat_send,
             get_memory,
